@@ -74,6 +74,16 @@ html {
   text-decoration: underline;
 }
 
+/* Affiliate CTA buttons: white text on the green button. Must beat .blog-article a above. */
+.blog-article a.affiliate-cta,
+.blog-article a.affiliate-cta * {
+  color: #ffffff;
+}
+.blog-article a.affiliate-cta:hover {
+  color: #ffffff;
+  text-decoration: none;
+}
+
 /* Inline bold reads dark for emphasis */
 .blog-article strong {
   color: #111827;

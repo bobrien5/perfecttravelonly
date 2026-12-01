@@ -116,7 +116,7 @@ const portableTextComponents: PortableTextComponents = {
             href={href}
             target={target}
             rel={rel}
-            className="not-prose inline-flex items-center gap-2 my-2 px-5 py-2.5 rounded-lg bg-brand-600 text-white font-semibold no-underline hover:bg-brand-700 transition-colors"
+            className="affiliate-cta not-prose inline-flex items-center gap-2 my-2 px-5 py-2.5 rounded-lg bg-brand-600 text-white font-semibold no-underline hover:bg-brand-700 transition-colors"
           >
             {children}
             <span aria-hidden="true">&rarr;</span>
