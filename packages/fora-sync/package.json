@@ -1,0 +1,27 @@
+{
+  "name": "@vacationpro/fora-sync",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Playwright-based sync between the Fora advisor portal and Supabase quote_requests",
+  "scripts": {
+    "fora:login": "tsx src/scripts/login.ts",
+    "fora:whoami": "tsx src/scripts/whoami.ts",
+    "fora:explore": "tsx src/scripts/explore.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.100.1",
+    "dotenv": "^16.4.5",
+    "playwright": "^1.49.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
