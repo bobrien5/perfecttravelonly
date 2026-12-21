@@ -49,6 +49,7 @@ const deal = {
     // Location
     { name: 'destination', title: 'Destination Name', type: 'string', group: 'location', validation: (r: any) => r.required() },
     { name: 'destinationSlug', title: 'Destination Slug', type: 'string', group: 'location', description: 'Must match a destination document slug', validation: (r: any) => r.required() },
+    { name: 'resortSlug', title: 'Resort Slug', type: 'string', group: 'location', description: 'Preferred location for the resort catalog slug (matches catalog.generated.json id). Legacy drafts carry this value in tags[] as `resort:<slug>` — the new field takes precedence when both are present.' },
     { name: 'region', title: 'Region', type: 'string', group: 'location' },
     { name: 'country', title: 'Country', type: 'string', group: 'location' },
     { name: 'category', title: 'Category Name', type: 'string', group: 'location', validation: (r: any) => r.required() },
