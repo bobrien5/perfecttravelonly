@@ -10,5 +10,5 @@ export default defineConfig({
       'server-only': path.resolve(__dirname, 'node_modules/server-only/empty.js'),
     },
   },
-  test: { environment: 'node', include: ['tests/**/*.test.ts'] },
+  test: { environment: 'node', include: ['tests/**/*.test.ts', 'tests/**/*.test.tsx'] },
 });
