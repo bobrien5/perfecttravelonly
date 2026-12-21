@@ -4,6 +4,7 @@ import blogPost from './blogPost';
 import blogCategory from './blogCategory';
 import blogTag from './blogTag';
 import stay22Map from './objects/stay22Map';
+import stay22CTA from './objects/stay22CTA';
 import table from './objects/table';
 import resort from './resort';
 // Re-registered 2026-09-22. The July 2026 catalog removal took `deal` out of
@@ -13,4 +14,4 @@ import resort from './resort';
 // unregistering the schema only hid them from editing.
 import deal from './deal';
 
-export const schemaTypes = [destination, category, blogPost, blogCategory, blogTag, stay22Map, table, resort, deal];
+export const schemaTypes = [destination, category, blogPost, blogCategory, blogTag, stay22Map, stay22CTA, table, resort, deal];

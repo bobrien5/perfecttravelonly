@@ -12,6 +12,7 @@ import NewsletterSignup from '@/components/ui/NewsletterSignup';
 import Breadcrumbs from '@/components/ui/Breadcrumbs';
 import Stay22Scripts from '@/components/monetization/Stay22Scripts';
 import Stay22Map from '@/components/monetization/Stay22Map';
+import Stay22CTA, { type Stay22CTAValue } from '@/components/blog/Stay22CTA';
 import { ArticleJsonLd } from '@/components/seo/JsonLd';
 import { PortableText, PortableTextComponents } from '@portabletext/react';
 
@@ -46,8 +47,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-const portableTextComponents: PortableTextComponents = {
+function buildPortableTextComponents(postSlug: string): PortableTextComponents {
+  return {
   types: {
+    stay22CTA: ({ value }) => (
+      <Stay22CTA value={value as Stay22CTAValue} postSlug={postSlug} />
+    ),
     image: ({ value }) => (
       <figure>
         <img
@@ -135,7 +140,8 @@ const portableTextComponents: PortableTextComponents = {
       );
     },
   },
-};
+  };
+}
 
 export default async function BlogPostPage({ params }: Props) {
   const { slug } = await params;
@@ -249,7 +255,7 @@ export default async function BlogPostPage({ params }: Props) {
             {post.body && Array.isArray(post.body) && post.body.length > 0 ? (
               <PortableText
                 value={post.body}
-                components={portableTextComponents}
+                components={buildPortableTextComponents(slug)}
               />
             ) : post.bodyHtml ? (
               <div dangerouslySetInnerHTML={{ __html: post.bodyHtml }} />
