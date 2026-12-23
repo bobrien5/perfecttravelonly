@@ -1,0 +1,7 @@
+.auth/
+.env
+.env.local
+node_modules/
+dist/
+.explore/
+*.tsbuildinfo

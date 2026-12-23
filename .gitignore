@@ -33,6 +33,10 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 
+# fora-sync — live auth session (cookies + localStorage). Never commit.
+packages/fora-sync/.auth/
+packages/fora-sync/.explore/
+
 # vercel
 .vercel
 
