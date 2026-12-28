@@ -10,7 +10,7 @@ export default function PrivacyPage() {
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
       <h1 className="text-4xl font-bold text-gray-900 mb-2">Privacy Policy</h1>
-      <p className="text-sm text-gray-500 mb-10">Last updated: March 2026</p>
+      <p className="text-sm text-gray-500 mb-10">Last updated: December 2026</p>
 
       <div className="prose prose-gray max-w-none space-y-6">
         <p className="text-gray-600">
@@ -50,6 +50,23 @@ export default function PrivacyPage() {
           We use cookies and similar tracking technologies to analyze website traffic, personalize
           content, and track affiliate conversions. You can control cookies through your browser
           settings.
+        </p>
+
+        <h2 className="text-xl font-semibold text-gray-900 mt-8">Advertising</h2>
+        <p className="text-gray-600">
+          We show ads through Google AdSense. Third-party vendors, including Google, use cookies to
+          serve ads based on your prior visits to this Site or other websites. Google&rsquo;s use of
+          advertising cookies enables it and its partners to serve ads to you based on your visits
+          to this Site and other sites on the Internet.
+        </p>
+        <p className="text-gray-600">
+          You can opt out of personalized advertising in{' '}
+          <a href="https://www.google.com/settings/ads" className="underline">Google Ads Settings</a>, or
+          opt out of some third-party vendors&rsquo; use of cookies for personalized advertising at{' '}
+          <a href="https://www.aboutads.info" className="underline">aboutads.info</a>. Learn more about{' '}
+          <a href="https://policies.google.com/technologies/partner-sites" className="underline">
+            how Google uses information from sites that use its services
+          </a>.
         </p>
 
         <h2 className="text-xl font-semibold text-gray-900 mt-8">Your Rights</h2>

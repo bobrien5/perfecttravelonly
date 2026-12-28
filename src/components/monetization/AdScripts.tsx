@@ -1,15 +1,19 @@
 'use client';
 
-import Script from 'next/script';
 import { usePathname } from 'next/navigation';
 
+/** Must match the publisher ID in public/ads.txt, or Google will not serve ads. */
+export const ADSENSE_CLIENT = 'ca-pub-4007298235908015';
+
 /**
- * Mediavine display ads (ScriptWrapper tag) and the Grow.me engagement widget.
+ * Google AdSense loader. Placements come from Auto ads, configured in the
+ * AdSense dashboard, so there are no ad slots in the code.
  *
- * These load on content routes only. They are deliberately skipped on conversion
- * pages: a display ad or a Grow overlay on the $99 concierge checkout flow costs
- * far more in lost bookings than it earns in RPM. Add any future checkout or
- * quote route to AD_FREE_PREFIXES.
+ * It loads on content routes only. Conversion pages are deliberately skipped:
+ * a display ad on the $99 concierge checkout flow costs far more in lost
+ * bookings than it earns in RPM. Add any future checkout or quote route to
+ * AD_FREE_PREFIXES, and to the page exclusions in AdSense: once loaded, the
+ * script survives client-side navigation from a content page to an ad-free one.
  */
 export const AD_FREE_PREFIXES = ['/concierge-planning', '/quote', '/links', '/studio', '/admin', '/quiz', '/resorts', '/compare'];
 
@@ -22,18 +26,14 @@ export default function AdScripts() {
   const pathname = usePathname();
   if (isAdFreePath(pathname)) return null;
 
+  // A plain async script rather than next/script: React puts it in the served
+  // <head>, where Google's crawler can see it, and AdSense rejects the
+  // data-nscript attribute next/script adds.
   return (
-    <>
-      <Script id="grow-me-faves" strategy="afterInteractive" data-grow-initializer="">
-        {`!(function(){window.growMe||((window.growMe=function(e){window.growMe._.push(e);}),(window.growMe._=[]));var e=document.createElement("script");(e.type="text/javascript"),(e.src="https://faves.grow.me/main.js"),(e.defer=!0),e.setAttribute("data-grow-faves-site-id","U2l0ZTpmMGUxZTFjOS05NTNmLTQzNDItOTAyMi1kNjk4NDMzNjgyMjY=");var t=document.getElementsByTagName("script")[0];t.parentNode.insertBefore(e,t);})();`}
-      </Script>
-      <Script
-        id="scriptwrapper-ads"
-        strategy="afterInteractive"
-        data-noptimize="1"
-        data-cfasync="false"
-        src="https://scripts.scriptwrapper.com/tags/e826f3a3-1424-4081-9650-1fad60b84735.js"
-      />
-    </>
+    <script
+      async
+      src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}`}
+      crossOrigin="anonymous"
+    />
   );
 }
