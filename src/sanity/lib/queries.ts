@@ -147,7 +147,8 @@ export const resortsByDestinationQuery = groq`
 // Rebuilt 2026-09-23. The deals catalog was removed in July 2026 and its
 // queries deleted with it; the documents were never touched. isTimeshare is
 // filtered rather than merely unused, because the purged Tristar-era deals
-// must never resurface if any are restored from backup.
+// must never resurface if any are restored from backup. editorialNotes is left
+// out on purpose: it is internal, and anything here reaches the browser on /deals.
 const dealProjection = groq`{
   "id": _id,
   title,
@@ -171,7 +172,7 @@ const dealProjection = groq`{
   expiresAt,
   whatsIncluded,
   disclaimer,
-  editorialNotes,
+  editorsPick,
   faq,
   category,
   categorySlug,

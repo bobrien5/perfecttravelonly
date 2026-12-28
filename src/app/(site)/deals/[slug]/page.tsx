@@ -158,10 +158,10 @@ export default async function DealDetailPage({
         </section>
       )}
 
-      {isMember && deal.editorialNotes && (
+      {deal.editorsPick && (
         <section className="mt-8">
           <h2 className="text-xl font-bold text-gray-900">Why we picked it</h2>
-          <p className="mt-2 leading-relaxed text-gray-700">{deal.editorialNotes}</p>
+          <p className="mt-2 leading-relaxed text-gray-700">{deal.editorsPick}</p>
         </section>
       )}
 
