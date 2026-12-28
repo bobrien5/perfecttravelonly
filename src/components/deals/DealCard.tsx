@@ -55,6 +55,12 @@ export default function DealCard({ deal }: { deal: Deal }) {
         <h3 className="mt-1 line-clamp-2 font-semibold leading-snug text-gray-900">
           {deal.title}
         </h3>
+        {deal.editorsPick && (
+          <div className="mt-2 text-sm text-gray-600">
+            <p className="font-semibold text-gray-900">Why we picked it</p>
+            <p className="line-clamp-3">{deal.editorsPick}</p>
+          </div>
+        )}
 
         <div className="mt-auto pt-3">
           <p className="flex items-baseline gap-2">

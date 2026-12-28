@@ -4,10 +4,11 @@ import type { SanityImageSource } from '@sanity/image-url';
  * A curated vacation package shown on /deals.
  *
  * Mirrors the Sanity `deal` document, minus the fields the front end never
- * reads. Two things are deliberately absent:
+ * reads. Some things are deliberately absent:
  *
  * - `isTimeshare`, because every query filters it out. The flag exists only so
  *   the purged Tristar-era deals stay excluded if any are ever restored.
+ * - `editorialNotes`, because it holds internal sourcing notes.
  * - `provider` is typed but unused in the UI. Public pages show "Travel
  *   Partner" rather than naming a booking partner.
  */
@@ -47,8 +48,8 @@ export interface Deal {
 
   whatsIncluded?: string[];
   disclaimer?: string;
-  /** The editorial "why we picked it" line. */
-  editorialNotes?: string;
+  /** The public "Why we picked it" text. */
+  editorsPick?: string;
   faq?: { question: string; answer: string }[];
 
   category?: string;
