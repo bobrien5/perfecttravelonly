@@ -8,6 +8,7 @@ import Stay22Guard from '@/components/monetization/Stay22Guard';
 import { ACTIVE_RESORTS, ageLabel, destinationName, getResortRecord, priceRangeLabel, ratingSourceText, transferLabel } from '@/lib/resorts/catalog';
 import { resortDescription, resortTitle } from '@/lib/seo/meta';
 import { hasExactBookingLink, quizHref, quoteHref, resortBookHref } from '@/lib/resorts/links';
+import { BreadcrumbJsonLd, ResortJsonLd } from '@/components/seo/JsonLd';
 
 // Pre-render researched resorts; the others render on first request and are cached.
 export function generateStaticParams() {
@@ -19,10 +20,26 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const r = getResortRecord(id);
   if (!r || r.status !== 'active') return { robots: { index: false } };
+  const title = resortTitle(r.name);
+  const description = resortDescription({
+    name: r.name,
+    destination: destinationName(r.destination),
+    ageLabel: ageLabel(r),
+    adultsOnly: r.adultsOnly,
+    couplesOnly: r.couplesOnly,
+    priceTier: r.priceTier,
+    summary: r.summary,
+  });
   return {
-    title: { absolute: resortTitle(r.name) },
-    description: resortDescription(r.name, destinationName(r.destination), ageLabel(r).toLowerCase()),
+    title: { absolute: title },
+    description,
     alternates: { canonical: `/resorts/${r.id}` },
+    openGraph: {
+      title,
+      description,
+      url: `/resorts/${r.id}`,
+      images: [{ url: '/og-default.png' }],
+    },
     // Pages built only from the community sheet are useful to visitors but
     // templated; keep them out of search until they get editorial review.
     ...(r.origin === 'sheet' ? { robots: { index: false, follow: true } } : {}),
@@ -60,13 +77,30 @@ export default async function ResortPage({ params }: { params: Promise<{ id: str
   const profile = describeResort(r);
   const transfer = transferLabel(r);
 
+  const destination = destinationName(r.destination);
+  const indexable = r.origin === 'curated';
+
   return (
     <article className="mx-auto max-w-3xl px-4 py-8 sm:py-12">
       <Stay22Guard />
+      {indexable && (
+        <>
+          <ResortJsonLd resort={r} destination={destination} />
+          <BreadcrumbJsonLd
+            items={[
+              { name: 'Home', path: '/' },
+              { name: 'Resorts', path: '/resorts' },
+              { name: r.name, path: `/resorts/${r.id}` },
+            ]}
+          />
+        </>
+      )}
       <nav aria-label="Breadcrumb" className="mb-4 text-sm text-gray-600">
         <Link href="/resorts" className="underline hover:text-gray-900">Resorts</Link>
         <span className="mx-2" aria-hidden="true">/</span>
-        <span>{destinationName(r.destination)}</span>
+        <span>{destination}</span>
+        <span className="mx-2" aria-hidden="true">/</span>
+        <span>{r.name}</span>
       </nav>
 
       <h1 className="text-3xl font-extrabold leading-tight text-gray-900 sm:text-4xl">{r.name}</h1>
@@ -221,7 +255,7 @@ export default async function ResortPage({ params }: { params: Promise<{ id: str
             : `Data from the community All Inclusive Resort Ratings guide, retrieved ${r.factsCheckedAt ?? 'recently'}. Not yet verified by VacationPro.`}{' '}
           Anything marked not confirmed is something to ask about before booking.
         </p>
-        {r.factNotes && <p className="mt-2">{r.factNotes}</p>}
+        {r.origin !== 'curated' && r.factNotes && <p className="mt-2">{r.factNotes}</p>}
         {r.sources.length > 0 && (
           <ul className="mt-2 list-disc space-y-1 pl-5">
             {r.sources.map((s) => (
