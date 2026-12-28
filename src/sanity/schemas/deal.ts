@@ -37,6 +37,7 @@ const deal = {
     { name: 'whatsIncluded', title: "What's Included", type: 'array', group: 'content', of: [{ type: 'string' }] },
     { name: 'disclaimer', title: 'Disclaimer', type: 'text', group: 'content', rows: 4 },
     { name: 'editorialNotes', title: 'Editorial Notes', type: 'text', group: 'content', rows: 4 },
+    { name: 'editorsPick', title: "Editor's Pick", type: 'text', group: 'content', rows: 4, description: 'Why we picked it (public). Shown on deal card and page.', validation: (r: any) => r.max(600) },
     { name: 'faq', title: 'FAQ', type: 'array', group: 'content', of: [{ type: 'object', fields: [{ name: 'question', title: 'Question', type: 'string' }, { name: 'answer', title: 'Answer', type: 'text' }] }] },
 
     // Pricing
