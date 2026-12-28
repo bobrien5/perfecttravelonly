@@ -2,6 +2,7 @@ import { defineConfig } from 'sanity';
 import { structureTool } from 'sanity/structure';
 import { visionTool } from '@sanity/vision';
 import { schemaTypes } from '@/sanity/schemas';
+import { stripNotesOnPublish } from '@/sanity/actions/strip-notes-on-publish';
 
 const projectId = process.env.NEXT_PUBLIC_SANITY_PROJECT_ID!;
 const dataset = process.env.NEXT_PUBLIC_SANITY_DATASET || 'production';
@@ -78,5 +79,10 @@ export default defineConfig({
 
   schema: {
     types: schemaTypes,
+  },
+
+  document: {
+    actions: (prev, { schemaType }) =>
+      schemaType === 'deal' ? prev.map((a) => (a.action === 'publish' ? stripNotesOnPublish(a) : a)) : prev,
   },
 });
