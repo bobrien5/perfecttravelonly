@@ -17,6 +17,16 @@ export const DEAD_BLOG_SLUG_REDIRECTS: [from: string, to: string][] = [
   ["cheapest-all-inclusive-resorts-2026", "cheapest-all-inclusive-resorts"],
 ];
 
+// Deal pages linked from the 2026-12-22 newsletter whose deals are unpublished
+// drafts, so the links 404. Temporary on purpose: once a deal is re-priced and
+// published at the same slug, delete its entry here, because redirects run
+// before the page and would keep hiding it.
+export const DEAD_EMAIL_DEAL_SLUGS: string[] = [
+  "sandals-negril-7-nights-jan-apr-2027",
+  "riu-palace-antillas-aruba-7-nights-jan-apr-2027",
+  "hyatt-zilara-cap-cana-7-nights-jan-apr-2027",
+];
+
 const nextConfig: NextConfig = {
   transpilePackages: ["@vacationpro/engine"],
   // Branded short URLs for our paid guide products (now on Beehiiv, Stripe).
@@ -104,6 +114,13 @@ const nextConfig: NextConfig = {
           source: `/blog/${from}`,
           destination: `/blog/${to}`,
           permanent: true,
+        }),
+      ),
+      ...DEAD_EMAIL_DEAL_SLUGS.map(
+        (slug): RedirectRule => ({
+          source: `/deals/${slug}`,
+          destination: "/deals",
+          permanent: false,
         }),
       ),
     ];
