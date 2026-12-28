@@ -38,6 +38,8 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     images: ['/og-default.png'],
   },
+  // AdSense site ownership, present on every page including ad-free ones.
+  other: { 'google-adsense-account': 'ca-pub-4007298235908015' },
 };
 
 export default function RootLayout({
@@ -103,7 +105,7 @@ export default function RootLayout({
       <body className="antialiased overflow-x-hidden">
         <MetaPixelNoScript />
         <MetaPixel />
-        {/* Mediavine ads + Grow.me, skipped on conversion routes (see AdScripts) */}
+        {/* Google AdSense, skipped on conversion routes (see AdScripts) */}
         <AdScripts />
         {children}
         <Analytics />
