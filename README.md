@@ -20,6 +20,10 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Sanity scripts
+
+Scripts in `scripts/` that write to Sanity require `SANITY_API_WRITE_TOKEN` in `.env.local` (see `.env.example`). Create a token with write access at [sanity.io/manage](https://www.sanity.io/manage). Never commit a token value.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

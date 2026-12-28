@@ -5,11 +5,13 @@
  * and publishes via Sanity's createOrReplace mutation.
  *
  * Run: node scripts/publish-timeshare-articles.mjs
+ * Requires SANITY_API_WRITE_TOKEN in .env.local.
  */
 
 import { readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
+import { requireSanityWriteToken } from './lib/sanity-write-token.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ARTICLES_DIR = join(__dirname, '..', 'Marketing', 'Outbox', 'articles');
@@ -17,7 +19,7 @@ const ARTICLES_DIR = join(__dirname, '..', 'Marketing', 'Outbox', 'articles');
 const PROJECT_ID = 't5091igf';
 const DATASET = 'production';
 const API_VERSION = '2026-03-09';
-const TOKEN = process.env.SANITY_API_READ_TOKEN || 'skamz62SJ0znF6uCS2wWojEcPlLBbC0kmNTODBfVw9KQCBDrpI5Oz1CGTRAqZBq1uztsSaGfmb78QXqbV1d7Cevq4EoqZzng5FSA1Wtknov0goSNDhfpqrOeno1OtnnHIB0IqvrkZYMYAmQBhNgJfr1eRvWI9Cw0qjJb9K8JeUX4Du1BHDye';
+const TOKEN = requireSanityWriteToken();
 
 // ============================================================
 // Article definitions
