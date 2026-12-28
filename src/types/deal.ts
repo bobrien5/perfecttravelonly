@@ -69,6 +69,8 @@ export interface Deal {
 
   seoTitle?: string;
   metaDescription?: string;
+  /** Sanity _updatedAt, used for sitemap lastModified when present. */
+  updatedAt?: string;
 }
 
 /** The filter facets offered on /deals, derived from the deal flags. */

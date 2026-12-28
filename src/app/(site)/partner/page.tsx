@@ -1,10 +1,18 @@
 import { Metadata } from 'next';
 import Link from 'next/link';
 
+const PARTNER_TITLE = 'Partner With VacationPro';
+const PARTNER_DESCRIPTION =
+  'Partner with VacationPro: about 425,000 social followers, 5,826 newsletter subscribers, and 662 all-inclusive resorts across 36 destinations.';
+
 export const metadata: Metadata = {
   title: 'Partner With Us',
-  description: 'Reach engaged vacation shoppers. Feature your deals, resorts, and travel products on VacationPro.',
+  description: PARTNER_DESCRIPTION,
   alternates: { canonical: '/partner' },
+  openGraph: {
+    title: PARTNER_TITLE,
+    description: PARTNER_DESCRIPTION,
+  },
 };
 
 export default function PartnerPage() {
@@ -12,8 +20,8 @@ export default function PartnerPage() {
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
       <h1 className="text-4xl font-bold text-gray-900 mb-4">Partner With VacationPro</h1>
       <p className="text-xl text-gray-600 mb-12">
-        Reach thousands of engaged travelers actively searching for their next vacation.
-        Feature your deals, resorts, and travel products on VacationPro.
+        About 425,000 social followers and 5,826 newsletter subscribers use VacationPro to plan
+        all-inclusive trips. Feature your deals, resorts, and travel products on the site.
       </p>
 
       {/* Partnership Options */}
@@ -33,7 +41,7 @@ export default function PartnerPage() {
           },
           {
             title: 'Newsletter Sponsorships',
-            desc: 'Reach our growing email subscriber base with sponsored placements in our deals newsletter. High open rates, engaged travel audience.',
+            desc: 'Reach 5,826 newsletter subscribers with sponsored placements in the deals newsletter. These readers opted in, so the list is smaller than the social audience.',
           },
           {
             title: 'Lead Generation',
@@ -56,10 +64,10 @@ export default function PartnerPage() {
         <h2 className="text-2xl font-bold text-gray-900 mb-6 text-center">Our Audience</h2>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
           {[
-            { stat: '50K+', label: 'Monthly Visitors' },
-            { stat: '5K+', label: 'Email Subscribers' },
-            { stat: '85%', label: 'U.S. Based' },
-            { stat: '3.5min', label: 'Avg. Time on Site' },
+            { stat: '~425K', label: 'Social Followers' },
+            { stat: '5,826', label: 'Newsletter Subscribers' },
+            { stat: '662', label: 'All-Inclusive Resorts' },
+            { stat: '36', label: 'Destinations' },
           ].map((item) => (
             <div key={item.label}>
               <p className="text-3xl font-bold text-brand-700">{item.stat}</p>
@@ -67,6 +75,9 @@ export default function PartnerPage() {
             </div>
           ))}
         </div>
+        <p className="mt-6 text-center text-sm text-gray-600">
+          Social followers combine TikTok, Instagram, and Facebook. Resort and destination counts are the live catalog.
+        </p>
       </div>
 
       {/* CTA */}

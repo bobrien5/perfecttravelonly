@@ -30,7 +30,8 @@ const destinationProjection = groq`{
   categories,
   faq,
   seoTitle,
-  metaDescription
+  metaDescription,
+  "updatedAt": _updatedAt
 }`;
 
 const blogPostProjection = groq`{
@@ -42,6 +43,7 @@ const blogPostProjection = groq`{
   category,
   author,
   "date": coalesce(publishedAt, date),
+  "updatedAt": _updatedAt,
   readTime
 }`;
 
@@ -106,6 +108,7 @@ export const blogPostBySlugQuery = groq`
     "blogCategory": blogCategory->{ name, "slug": slug.current },
     "blogTags": blogTags[]->{ name, "slug": slug.current },
     publishedAt,
+    "updatedAt": _updatedAt,
     status,
     seoTitle,
     metaDescription,
@@ -186,7 +189,8 @@ const dealProjection = groq`{
   provider,
   tags,
   seoTitle,
-  metaDescription
+  metaDescription,
+  "updatedAt": _updatedAt
 }`;
 
 /** Live deals only: not expired, never timeshare. Cheapest first. */

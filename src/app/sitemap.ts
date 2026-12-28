@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next';
-import { getAllBlogPosts, getAllDestinations } from '@/sanity/lib/fetch';
+import { getAllBlogPosts, getAllDeals, getAllDestinations } from '@/sanity/lib/fetch';
 import { ACTIVE_RESORTS } from '@/lib/resorts/catalog';
 
 const BASE_URL = 'https://www.vacationpro.co';
@@ -10,6 +10,7 @@ const BASE_URL = 'https://www.vacationpro.co';
 const STATIC_ROUTES: { path: string; priority: number; changeFrequency: MetadataRoute.Sitemap[number]['changeFrequency'] }[] = [
   { path: '/', priority: 1.0, changeFrequency: 'weekly' },
   { path: '/blog', priority: 0.9, changeFrequency: 'daily' },
+  { path: '/deals', priority: 0.9, changeFrequency: 'daily' },
   { path: '/quiz', priority: 0.9, changeFrequency: 'monthly' },
   { path: '/resorts', priority: 0.8, changeFrequency: 'weekly' },
   { path: '/about', priority: 0.5, changeFrequency: 'yearly' },
@@ -26,47 +27,75 @@ const STATIC_ROUTES: { path: string; priority: number; changeFrequency: Metadata
 
 export const revalidate = 3600;
 
-export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const now = new Date();
+function lastModified(value?: string | Date | null): Date | undefined {
+  if (!value) return undefined;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? undefined : date;
+}
 
-  const staticEntries: MetadataRoute.Sitemap = STATIC_ROUTES.map(r => ({
-    url: `${BASE_URL}${r.path}`,
-    lastModified: now,
-    changeFrequency: r.changeFrequency,
-    priority: r.priority,
-  }));
+function sitemapEntry(
+  path: string,
+  extras: Omit<MetadataRoute.Sitemap[number], 'url' | 'lastModified'> & { lastModified?: string | Date | null },
+): MetadataRoute.Sitemap[number] {
+  const modified = lastModified(extras.lastModified);
+  return {
+    url: `${BASE_URL}${path}`,
+    changeFrequency: extras.changeFrequency,
+    priority: extras.priority,
+    ...(modified ? { lastModified: modified } : {}),
+  };
+}
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const staticEntries: MetadataRoute.Sitemap = STATIC_ROUTES.map((r) =>
+    sitemapEntry(r.path, { changeFrequency: r.changeFrequency, priority: r.priority }),
+  );
 
   // Sanity can be unconfigured or down. A partial sitemap beats a 500.
-  const [posts, destinations] = await Promise.all([
+  const [posts, destinations, deals] = await Promise.all([
     getAllBlogPosts().catch(() => []),
     getAllDestinations().catch(() => []),
+    getAllDeals().catch(() => []),
   ]);
 
   const postEntries: MetadataRoute.Sitemap = posts
-    .filter(p => p.slug)
-    .map(p => ({
-      url: `${BASE_URL}/blog/${p.slug}`,
-      lastModified: p.date ? new Date(p.date) : now,
-      changeFrequency: 'monthly' as const,
-      priority: 0.8,
-    }));
+    .filter((p) => p.slug)
+    .map((p) =>
+      sitemapEntry(`/blog/${p.slug}`, {
+        lastModified: p.updatedAt || p.date,
+        changeFrequency: 'monthly',
+        priority: 0.8,
+      }),
+    );
 
   const destinationEntries: MetadataRoute.Sitemap = destinations
-    .filter(d => d.slug)
-    .map(d => ({
-      url: `${BASE_URL}/destinations/${d.slug}`,
-      lastModified: now,
-      changeFrequency: 'monthly' as const,
-      priority: 0.7,
-    }));
+    .filter((d) => d.slug)
+    .map((d) =>
+      sitemapEntry(`/destinations/${d.slug}`, {
+        lastModified: d.updatedAt,
+        changeFrequency: 'monthly',
+        priority: 0.7,
+      }),
+    );
+
+  const dealEntries: MetadataRoute.Sitemap = deals
+    .filter((d) => d.slug)
+    .map((d) =>
+      sitemapEntry(`/deals/${d.slug}`, {
+        lastModified: d.updatedAt,
+        changeFrequency: 'daily',
+        priority: 0.7,
+      }),
+    );
 
   // Researched resorts only; community-sheet pages are noindex for now.
-  const resortEntries: MetadataRoute.Sitemap = ACTIVE_RESORTS.filter(r => r.origin === 'curated').map(r => ({
-    url: `${BASE_URL}/resorts/${r.id}`,
-    lastModified: r.factsCheckedAt ? new Date(r.factsCheckedAt) : now,
-    changeFrequency: 'monthly' as const,
-    priority: 0.7,
-  }));
+  const resortEntries: MetadataRoute.Sitemap = ACTIVE_RESORTS.filter((r) => r.origin === 'curated').map((r) =>
+    sitemapEntry(`/resorts/${r.id}`, {
+      lastModified: r.factsCheckedAt,
+      changeFrequency: 'monthly',
+      priority: 0.7,
+    }),
+  );
 
-  return [...staticEntries, ...postEntries, ...destinationEntries, ...resortEntries];
+  return [...staticEntries, ...postEntries, ...destinationEntries, ...dealEntries, ...resortEntries];
 }

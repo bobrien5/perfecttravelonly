@@ -13,7 +13,7 @@ import Breadcrumbs from '@/components/ui/Breadcrumbs';
 import Stay22Scripts from '@/components/monetization/Stay22Scripts';
 import Stay22Map from '@/components/monetization/Stay22Map';
 import Stay22CTA, { type Stay22CTAValue } from '@/components/blog/Stay22CTA';
-import { ArticleJsonLd } from '@/components/seo/JsonLd';
+import { ArticleJsonLd, BreadcrumbJsonLd } from '@/components/seo/JsonLd';
 import { PortableText, PortableTextComponents } from '@portabletext/react';
 
 interface Props {
@@ -176,6 +176,14 @@ export default async function BlogPostPage({ params }: Props) {
         image={post.image}
         author={post.author}
         datePublished={post.publishedAt || post.date}
+        dateModified={post.updatedAt || post.publishedAt || post.date}
+      />
+      <BreadcrumbJsonLd
+        items={[
+          { name: 'Home', path: '/' },
+          { name: 'Blog', path: '/blog' },
+          { name: post.title, path: `/blog/${slug}` },
+        ]}
       />
 
       {/* Breadcrumbs */}

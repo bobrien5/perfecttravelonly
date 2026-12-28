@@ -15,6 +15,8 @@ export interface Destination {
   faq: { question: string; answer: string }[];
   seoTitle: string;
   metaDescription: string;
+  /** Sanity _updatedAt, used for sitemap lastModified when present. */
+  updatedAt?: string;
 }
 
 export interface Category {
@@ -41,6 +43,8 @@ export interface BlogPost {
   author: string;
   date: string;
   readTime: string;
+  /** Sanity _updatedAt, used for Article dateModified and sitemap lastModified. */
+  updatedAt?: string;
 }
 
 export interface PortableTextBlock {
