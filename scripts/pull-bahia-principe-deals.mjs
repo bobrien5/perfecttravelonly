@@ -1,7 +1,11 @@
 #!/usr/bin/env node
 // Pull Bahia Principe's current sale prices for Caribbean / Mexico resorts and
 // upsert them as Sanity deal DRAFTS. Never publishes: every id it writes starts
-// with `drafts.`, and resorts that already have a published deal are skipped.
+// with `drafts.`, and stays that already have a published deal are skipped.
+//
+// Every current sale is read. There is one draft per hotel and stay window (the
+// month of the sample week), so a hotel on sale for March and April gets two.
+// Drafts whose sale has gone are kept, with a saleStatus line in editorialNotes.
 //
 // Source: bahia-principe.com/en/offers/. Sale pages and their ids are looked up
 // on every run. Each sale's hotel cards carry a struck-through price and a sale
@@ -14,7 +18,8 @@
 //   node scripts/pull-bahia-principe-deals.mjs --dry-run   # show planned writes
 //   node scripts/pull-bahia-principe-deals.mjs             # write drafts
 //
-// Exits 1 with an ERROR line on failure or when no deal qualifies.
+// Exits 1 with an ERROR line on failure or when no deal qualifies. Without --smoke,
+// drafts whose sale has gone are still noted first.
 // Reads .env.local, or the file named by VACATIONPRO_ENV_FILE.
 
 import fs from 'node:fs';
@@ -87,9 +92,12 @@ export function parseSale(html, url) {
   return { name: text(offer.name), url, cardsUrl: new URL(decode(cards), SITE).href, from, bookBy };
 }
 
-export function isCurrentSale(sale, today) {
+/** Why a sale is not current, or undefined if it is. */
+export function saleSkipReason(sale, today) {
+  if (sale.from > today) return `starts ${sale.from}`;
+  if (sale.bookBy < today) return `ended ${sale.bookBy}`;
   const days = (Date.parse(sale.bookBy) - Date.parse(sale.from)) / DAY_MS;
-  return sale.from <= today && sale.bookBy >= today && days <= MAX_SALE_DAYS;
+  if (days > MAX_SALE_DAYS) return `evergreen page, runs ${Math.round(days)} days`;
 }
 
 const isoDate = (dmy) => dmy?.split('/').reverse().join('-');
@@ -121,6 +129,8 @@ export function parseCards(html) {
 
 const usd = (s) => (/^\$[\d,]+(\.\d+)?$/.test(s) ? Number(s.replace(/[$,]/g, '')) : NaN);
 
+const findResort = (card, catalog) => catalog.find((r) => normName(r.name) === normName(card.name));
+
 /** Turn a card into an offer, or say why it cannot be used. */
 export function qualify(card, catalog, today) {
   if (!COUNTRIES.has(card.country)) return { skip: 'outside Caribbean / Mexico' };
@@ -136,7 +146,7 @@ export function qualify(card, catalog, today) {
   }
   const savings = (original - price) / original;
   if (savings < MIN_SAVINGS) return { skip: `${(savings * 100).toFixed(1)}% is below the threshold` };
-  const resort = catalog.find((r) => normName(r.name) === normName(card.name));
+  const resort = findResort(card, catalog);
   if (!resort) return { skip: 'not in the resort catalog' };
   if (resort.status !== 'active') {
     return { skip: `hidden in the resort catalog: ${resort.hiddenReason ?? 'no reason given'}` };
@@ -145,12 +155,17 @@ export function qualify(card, catalog, today) {
   return { offer: { ...card, price, original, resort } };
 }
 
-/** One offer per resort: lowest price, then the earliest deadline. */
+/** The month a stay starts in, as used in slugs: "mar-2027". */
+export const stayWindow = (checkin) => fmt(checkin, { month: 'short', year: 'numeric' }).toLowerCase().replace(' ', '-');
+const windowKey = (resortId, window) => `${resortId} ${window}`;
+
+/** One offer per resort and stay window: lowest price, then the earliest deadline. */
 export function dedupe(offers) {
   const best = new Map();
   for (const o of offers) {
-    const b = best.get(o.resort.id);
-    if (!b || o.price < b.price || (o.price === b.price && o.sale.bookBy < b.sale.bookBy)) best.set(o.resort.id, o);
+    const key = windowKey(o.resort.id, stayWindow(o.checkin));
+    const b = best.get(key);
+    if (!b || o.price < b.price || (o.price === b.price && o.sale.bookBy < b.sale.bookBy)) best.set(key, o);
   }
   return [...best.values()];
 }
@@ -188,7 +203,7 @@ export function buildDeal(offer, { stay22HotelUrl, today }) {
     ? ['Adults-Only Resorts', 'adults-only']
     : ['Family Vacation Deals', 'family'];
   const address = [...new Set([resort.area, destination, country].filter(Boolean))].join(', ');
-  const slug = `${slugify(name)}-all-inclusive-sale`;
+  const slug = `${slugify(name)}-${stayWindow(checkin)}`;
   const total = `$${price.toLocaleString('en-US')}`;
   const originalTotal = `$${originalPrice.toLocaleString('en-US')}`;
   const basis =
@@ -284,23 +299,67 @@ const KEEP = ['_id', '_type', 'slug', 'heroImage', 'galleryImages', 'featured', 
 // If none of these moved, the draft is left alone so copy edits survive the daily run.
 const FACTS = ['price', 'originalPrice', 'expiresAt', 'travelDates'];
 
+const isDraft = (doc) => doc._id.startsWith('drafts.');
+const STATUS = 'saleStatus: ';
+
+/** Stay window of an existing deal, from the "Sample week ..." travel dates this script writes. */
+export function dealWindow(deal) {
+  const [, month, year] = deal.travelDates?.match(/^Sample week ([A-Z][a-z]{2}) .*?(\d{4})/) ?? [];
+  return month && `${month.toLowerCase()}-${year}`;
+}
+
 /** Decide what to do with one deal, given every existing deal document. */
 export function planWrite(deal, existing) {
   const slug = deal.slug.current;
-  const matches = existing.filter(
+  const window = dealWindow(deal);
+  const sameResort = existing.filter(
     (e) => e.slug === slug || e.resortSlug === deal.resortSlug || e.tags?.includes(`resort:${deal.resortSlug}`),
   );
-  const live = matches.find((e) => !e._id.startsWith('drafts.'));
-  if (live) return { action: 'skip', id: live._id, reason: 'already has a published deal' };
+  // Matching on the window too finds drafts from before slugs named it.
+  const matches = sameResort.filter((e) => e.slug === slug || dealWindow(e) === window);
+  // A published deal without a sample week could cover any dates, so it blocks every window.
+  const live = sameResort.find((e) => !isDraft(e) && (matches.includes(e) || !dealWindow(e)));
+  if (live) return { action: 'skip', id: live._id, reason: `already has a published deal, so no ${window} draft` };
   if (matches.length > 1) {
     const ids = matches.map((e) => e._id).join(', ');
-    return { action: 'skip', id: deal._id, reason: `several drafts for this resort: ${ids}` };
+    return { action: 'skip', id: deal._id, reason: `several drafts for this resort and window: ${ids}` };
   }
   const [draft] = matches;
   if (!draft) return { action: 'create', id: deal._id, mutation: { create: deal } };
-  if (FACTS.every((f) => draft[f] === deal[f])) return { action: 'unchanged', id: draft._id };
+  // A sale that comes back needs its "no longer listed" line replaced.
+  if (FACTS.every((f) => draft[f] === deal[f]) && !draft.editorialNotes?.includes(STATUS)) {
+    return { action: 'unchanged', id: draft._id };
+  }
   const set = Object.fromEntries(Object.entries(deal).filter(([k]) => !KEEP.includes(k)));
   return { action: 'update', id: draft._id, mutation: { patch: { id: draft._id, ifRevisionID: draft._rev, set } } };
+}
+
+/**
+ * Note on this script's drafts that their sale has gone. Drafts are never deleted.
+ * `listed` holds the window key of every hotel card in a current sale, qualifying or not.
+ * If an offer page could not be read, only drafts past their own deadline are noted.
+ */
+export function planExpired(existing, { listed, allRead, today }) {
+  return existing
+    .filter(
+      (e) =>
+        isDraft(e) &&
+        e.resortSlug?.startsWith('bahia-principe-') &&
+        e.tags?.includes('sample-week') &&
+        dealWindow(e) &&
+        !listed.has(windowKey(e.resortSlug, dealWindow(e))) &&
+        (allRead || e.expiresAt < today) &&
+        !e.editorialNotes?.includes(STATUS),
+    )
+    .map((e) => {
+      const line = `${STATUS}sale no longer listed on offers page as of ${today}.`;
+      const editorialNotes = e.editorialNotes ? `${line} ${e.editorialNotes}` : line;
+      return {
+        action: 'sale gone',
+        id: e._id,
+        mutation: { patch: { id: e._id, ifRevisionID: e._rev, set: { editorialNotes } } },
+      };
+    });
 }
 
 // ---------- I/O ----------
@@ -348,12 +407,20 @@ async function scrape(catalog, today) {
   };
 
   const offers = [];
-  for (const url of parseOfferLinks(await getAllowed(OFFERS_URL))) {
+  const sales = [];
+  const listed = new Set();
+  const notInCatalog = new Set();
+  const links = parseOfferLinks(await getAllowed(OFFERS_URL));
+  let unread = 0;
+  for (const url of links) {
     const sale = parseSale(await getAllowed(url), url);
-    if (!sale || !isCurrentSale(sale, today)) {
-      console.error(`Not a current sale: ${url}`);
+    const reason = sale ? saleSkipReason(sale, today) : 'no sale dates or hotel list found';
+    if (!sale) unread++;
+    if (reason) {
+      console.error(`Not a current sale (${reason}): ${url}`);
       continue;
     }
+    sales.push(sale);
     const cards = [];
     for (let offset = 0, more = true; more; ) {
       const page = JSON.parse(await getAllowed(`${sale.cardsUrl}&offset=${offset}&zona=0`));
@@ -366,23 +433,24 @@ async function scrape(catalog, today) {
     }
     console.error(`Sale "${sale.name}": ${cards.length} hotels, book by ${sale.bookBy}`);
     for (const card of cards) {
+      const resort = findResort(card, catalog);
+      if (!resort) notInCatalog.add(`${card.name} (${card.country})`);
+      else if (card.checkin) listed.add(windowKey(resort.id, stayWindow(card.checkin)));
       const { offer, skip } = qualify(card, catalog, today);
       if (offer) offers.push({ ...offer, sale });
       else if (COUNTRIES.has(card.country)) console.error(`  skipped ${card.name}: ${skip}`);
     }
   }
-  return dedupe(offers);
+  // The evergreen pages are always there, so reading none means the site changed, not that sales ended.
+  if (unread === links.length) throw new Error('no offer page could be read, the markup may have changed');
+  if (notInCatalog.size) console.error(`Listed by Bahia Principe but not in our catalog: ${[...notInCatalog].join(', ')}`);
+  return { offers: dedupe(offers), sales, listed, allRead: unread === 0 };
 }
 
 function sanityClient() {
   const file = process.env.VACATIONPRO_ENV_FILE || path.join(ROOT, '.env.local');
-  const env = { ...process.env };
-  if (fs.existsSync(file)) {
-    for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
-      const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
-      if (m) env[m[1]] ??= m[2].replace(/^(['"])(.*)\1$/, '$2');
-    }
-  }
+  if (fs.existsSync(file)) process.loadEnvFile(file); // does not override variables already set
+  const { env } = process;
   for (const k of ['NEXT_PUBLIC_SANITY_PROJECT_ID', 'SANITY_API_WRITE_TOKEN']) {
     if (!env[k]) throw new Error(`${k} is not set (looked in ${file})`);
   }
@@ -415,31 +483,36 @@ async function main() {
   const { require: tsRequire } = await import('tsx/cjs/api');
   const { stay22HotelUrl } = tsRequire('../src/lib/monetization/stay22.ts', import.meta.url);
 
-  const deals = (await scrape(catalog, today)).map((o) => buildDeal(o, { stay22HotelUrl, today }));
-  if (!deals.length) {
-    throw new Error('0 deals returned. Either no Bahia Principe sale is running or the page markup changed.');
-  }
-  for (const d of deals) console.log(`${d.savingsPercent}%  $${d.price} (was $${d.originalPrice})  ${d.resortSlug}`);
+  const { offers, sales, listed, allRead } = await scrape(catalog, today);
+  const deals = offers.map((o) => buildDeal(o, { stay22HotelUrl, today }));
+  for (const d of deals) console.log(`${d.savingsPercent}%  $${d.price} (was $${d.originalPrice})  ${d.slug.current}`);
+  console.log(`${sales.length} current sales, ${deals.length} hotel and stay-window combinations.`);
+  const noDeals = '0 deals returned. Either no Bahia Principe sale is running or the page markup changed.';
   if (args.includes('--smoke')) {
+    if (!deals.length) throw new Error(noDeals);
     console.log(`Smoke test passed: ${deals.length} deals.`);
     return;
   }
 
   const sanity = sanityClient();
   const existing = await sanity.query(
-    `*[_type == "deal"]{_id, _rev, "slug": slug.current, resortSlug, tags, ${FACTS.join(', ')}}`,
+    `*[_type == "deal"]{_id, _rev, "slug": slug.current, resortSlug, tags, editorialNotes, ${FACTS.join(', ')}}`,
   );
-  const plan = deals.map((d) => planWrite(d, existing));
+  const plan = [
+    ...deals.map((d) => planWrite(d, existing)),
+    ...planExpired(existing, { listed, allRead, today }),
+  ];
   for (const p of plan) console.log(`${p.action}  ${p.id}${p.reason ? `  (${p.reason})` : ''}`);
   const writes = plan.filter((p) => p.mutation);
   if (writes.some((p) => !p.id.startsWith('drafts.'))) throw new Error('Refusing to write a non-draft document');
   if (args.includes('--dry-run')) {
     console.log(`Dry run: ${writes.length} drafts would be written.`);
-    return;
+  } else {
+    // One transaction: every draft is written, or none are.
+    if (writes.length) await sanity.mutate(writes.map((p) => p.mutation));
+    console.log(`Wrote ${writes.length} drafts.`);
   }
-  // One transaction: every draft is written, or none are.
-  if (writes.length) await sanity.mutate(writes.map((p) => p.mutation));
-  console.log(`Wrote ${writes.length} drafts.`);
+  if (!deals.length) throw new Error(noDeals);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {

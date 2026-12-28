@@ -7,13 +7,16 @@ import {
   buildDeal,
   dedupe,
   disallowedPrefixes,
-  isCurrentSale,
+  dealWindow,
   parseCards,
   parseOfferLinks,
   parseSale,
+  planExpired,
   planWrite,
   qualify,
+  saleSkipReason,
   sampleWeekNote,
+  stayWindow,
   weekLabel,
 } from '../../scripts/pull-bahia-principe-deals.mjs';
 
@@ -25,6 +28,7 @@ const cards = parseCards(fixture('bahia-cards.html'));
 const card = (name: string) => cards.find((c: { name: string }) => c.name.includes(name))!;
 const sale = parseSale(fixture('bahia-flash.html'), FLASH)!;
 const tulum = () => ({ ...qualify(card('Tulum'), catalog, TODAY).offer!, sale });
+const inWindow = (checkin: string, checkout: string) => ({ ...tulum(), checkin, checkout });
 const deal = () => buildDeal(tulum(), { stay22HotelUrl, today: TODAY });
 
 describe('sale discovery', () => {
@@ -37,12 +41,13 @@ describe('sale discovery', () => {
   it('reads the card endpoint and the last booking day', () => {
     expect(sale.bookBy).toBe('2027-01-04');
     expect(sale.cardsUrl).toContain('ofertaId=80&limit=6');
-    expect(isCurrentSale(sale, TODAY)).toBe(true);
-    expect(isCurrentSale(sale, '2027-01-05')).toBe(false);
+    expect(saleSkipReason(sale, TODAY)).toBeUndefined();
+    expect(saleSkipReason(sale, '2027-01-05')).toBe('ended 2027-01-04');
+    expect(saleSkipReason(sale, '2026-12-01')).toMatch(/^starts/);
   });
 
   it('ignores evergreen pages and pages without cards', () => {
-    expect(isCurrentSale(parseSale(fixture('bahia-families.html'), 'x')!, TODAY)).toBe(false);
+    expect(saleSkipReason(parseSale(fixture('bahia-families.html'), 'x')!, TODAY)).toMatch(/evergreen/);
     expect(parseSale('<html></html>', 'x')).toBeNull();
   });
 });
@@ -80,6 +85,15 @@ describe('qualify', () => {
     expect(dedupe([later, a])).toEqual([a]);
     const cheaper = { ...later, price: 200 };
     expect(dedupe([a, cheaper])).toEqual([cheaper]);
+  });
+
+  it('keeps one offer per stay window when a hotel is in several sales', () => {
+    const mar = inWindow('2027-03-13', '2027-03-20');
+    const apr = inWindow('2027-04-10', '2027-04-17');
+    expect(dedupe([tulum(), mar, apr, mar])).toEqual([tulum(), mar, apr]);
+    expect([mar, apr].map((o) => buildDeal(o, { stay22HotelUrl, today: TODAY }).slug.current)).toEqual([
+      'bahia-principe-explore-tulum-mar-2027', 'bahia-principe-explore-tulum-apr-2027',
+    ]);
   });
 });
 
@@ -122,23 +136,83 @@ describe('planWrite', () => {
     expect(planWrite(deal(), []).mutation).toHaveProperty('create._id', deal()._id);
   });
 
-  it('updates an existing draft in place, keeping its slug and image', () => {
-    const p = planWrite(deal(), [OLD]);
-    expect(p).toMatchObject({ action: 'update', id: OLD._id });
+  // Written by v1, whose slugs did not name the window.
+  const V1 = {
+    _id: 'drafts.deal-bahia-principe-explore-tulum-all-inclusive-sale', _rev: 'r2',
+    slug: 'bahia-principe-explore-tulum-all-inclusive-sale', resortSlug: 'bahia-principe-explore-tulum',
+    tags: ['resort:bahia-principe-explore-tulum', 'sample-week'],
+    price: 2000, originalPrice: 3479, expiresAt: '2027-01-04', travelDates: 'Sample week Aug 21-28, 2027',
+  };
+  const facts = () => {
+    const { price, originalPrice, expiresAt, travelDates } = deal();
+    return { price, originalPrice, expiresAt, travelDates };
+  };
+  const april = () => buildDeal(inWindow('2027-04-10', '2027-04-17'), { stay22HotelUrl, today: TODAY });
+
+  it('updates the draft for the same window in place, keeping its slug and image', () => {
+    const p = planWrite(deal(), [OLD, V1]);
+    expect(p).toMatchObject({ action: 'update', id: V1._id });
     expect(p.mutation!.patch!.set).toMatchObject({ price: 1918 });
     for (const k of ['_id', 'slug', 'heroImage', 'featured']) expect(p.mutation!.patch!.set).not.toHaveProperty(k);
   });
 
-  it('leaves an unchanged draft alone', () => {
-    const { price, originalPrice, expiresAt, travelDates } = deal();
-    expect(planWrite(deal(), [{ ...OLD, price, originalPrice, expiresAt, travelDates }])).toEqual({
-      action: 'unchanged', id: OLD._id,
+  it('creates a new draft for a new window instead of moving an old one', () => {
+    expect(planWrite(deal(), [OLD])).toMatchObject({ action: 'create', id: deal()._id });
+    expect(planWrite(april(), [V1])).toMatchObject({
+      action: 'create', id: 'drafts.deal-bahia-principe-explore-tulum-apr-2027',
     });
   });
 
+  it('leaves an unchanged draft alone', () => {
+    expect(planWrite(deal(), [{ ...V1, ...facts() }])).toEqual({ action: 'unchanged', id: V1._id });
+  });
+
   it('never touches published deals or guesses between drafts', () => {
-    expect(planWrite(deal(), [OLD, { ...OLD, _id: 'deal-x' }])).toMatchObject({ action: 'skip', id: 'deal-x' });
-    expect(planWrite(deal(), [OLD, { ...OLD, _id: 'drafts.deal-y' }]).action).toBe('skip');
+    const live = { ...V1, _id: 'deal-x' };
+    expect(planWrite(deal(), [V1, live])).toMatchObject({ action: 'skip', id: 'deal-x' });
+    expect(planWrite(april(), [live]).action).toBe('create');
+    expect(planWrite(april(), [{ ...OLD, _id: 'deal-y' }])).toMatchObject({ action: 'skip', id: 'deal-y' });
+    expect(planWrite(deal(), [V1, { ...V1, _id: 'drafts.deal-y' }]).action).toBe('skip');
+  });
+
+  describe('when a sale is gone', () => {
+    const gone = { listed: new Set<string>(), allRead: true, today: '2027-01-05' };
+    const line = 'saleStatus: sale no longer listed on offers page as of 2027-01-05.';
+
+    it('adds one dated note, keeps other notes and never deletes', () => {
+      const [p, ...rest] = planExpired([{ ...V1, editorialNotes: 'Mine.' }], gone);
+      expect(rest).toEqual([]);
+      expect(p.mutation).toEqual({
+        patch: { id: V1._id, ifRevisionID: 'r2', set: { editorialNotes: `${line} Mine.` } },
+      });
+      const next = { ...V1, ...p.mutation.patch.set };
+      expect(planExpired([next], { ...gone, today: '2027-01-06' })).toEqual([]);
+    });
+
+    it('leaves listed windows, published deals and other drafts alone', () => {
+      const listed = new Set([`${V1.resortSlug} aug-2027`]);
+      expect(planExpired([V1], { ...gone, listed })).toEqual([]);
+      const others = [{ ...V1, _id: 'deal-x' }, OLD, { ...V1, resortSlug: 'riu-cancun' }];
+      expect(planExpired(others, gone)).toEqual([]);
+    });
+
+    it('trusts only the deadline when an offer page could not be read', () => {
+      expect(planExpired([V1], { ...gone, allRead: false, today: '2027-01-04' })).toEqual([]);
+      expect(planExpired([V1], { ...gone, allRead: false })).toHaveLength(1);
+    });
+
+    it('drops the note if the sale comes back', () => {
+      const p = planWrite(deal(), [{ ...V1, ...facts(), editorialNotes: line }]);
+      expect(p.action).toBe('update');
+      expect(p.mutation!.patch!.set.editorialNotes).not.toContain('saleStatus');
+    });
+  });
+
+  it('reads the same window from a draft as the slug uses', () => {
+    for (const [a, b] of [['2027-08-28', '2027-09-04'], ['2027-12-28', '2028-01-04'], ['2027-05-01', '2027-05-08']]) {
+      expect(dealWindow({ travelDates: `Sample week ${weekLabel(a, b)}` })).toBe(stayWindow(a));
+    }
+    expect(dealWindow(OLD)).toBeUndefined();
   });
 });
 
